@@ -1,21 +1,34 @@
-# Parola Aracı (Password Toolkit)
+# Password Toolkit (Parola Aracı)
 
-A small command-line tool written in Python that **analyzes password strength** and **generates secure random passwords**. No external dependencies, only the standard library.
+A small Python tool that **analyzes password strength** and **generates secure random passwords**. It comes with a command-line interface (CLI) and a windowed interface (GUI). No external dependencies, only the Python standard library.
 
-Parola gücünü analiz eden ve güvenli rastgele parola üreten, bağımlılığı olmayan küçük bir komut satırı aracı.
+> The program's on-screen messages are in Turkish.
 
-## Features / Özellikler
+## Features
 
-- Strength score (0-100) and level (Çok zayıf → Çok güçlü)
-- Entropy estimate in bits (`length * log2(character pool)`)
-- Detects common passwords, sequences (`abc`, `123`) and repeats (`aaa`)
-- Gives concrete suggestions to improve the password
-- Cryptographically secure generation with `random.SystemRandom` (OS entropy source)
+- Strength score (0-100) and level (from "Çok zayıf" / very weak to "Çok güçlü" / very strong)
+- Entropy estimate in bits (`length * log2(character pool size)`)
+- Detects common passwords, sequences (`abc`, `123`) and repeated characters (`aaa`)
+- Gives concrete suggestions to improve a password
+- Cryptographically secure generation with `random.SystemRandom` (uses the operating system's entropy source)
 - Hidden input with `getpass`, so the password is not echoed or saved in shell history
+- GUI with a live strength meter, a show/hide toggle, a length slider and a copy button
 
-## Usage / Kullanım
+## Files
+
+| File | Purpose |
+| --- | --- |
+| `parola_araci.py` | Core logic and command-line interface |
+| `parola_araci_gui.py` | Windowed version built with `tkinter` |
+| `test_parola_araci.py` | Unit tests |
+
+Keep `parola_araci.py` and `parola_araci_gui.py` in the same folder, because the GUI imports its functions from the core file.
+
+## Usage
 
 Requires Python 3.8+.
+
+### Command line
 
 ```bash
 # Analyze a password (input is hidden)
@@ -24,11 +37,23 @@ python parola_araci.py kontrol
 # Generate one 16-character password
 python parola_araci.py uret
 
-# Generate 5 passwords, 24 characters, no symbols
+# Generate 5 passwords, 24 characters long, without symbols
 python parola_araci.py uret --uzunluk 24 --adet 5 --sembol-yok
 ```
 
-Example output:
+Command names: `kontrol` = check, `uret` = generate.
+
+Options for `uret`:
+
+| Option | Meaning |
+| --- | --- |
+| `--uzunluk N` | Password length (default 16) |
+| `--adet N` | How many passwords to generate |
+| `--buyuk-yok` | No uppercase letters |
+| `--rakam-yok` | No digits |
+| `--sembol-yok` | No symbols |
+
+Example output of `kontrol`:
 
 ```
 Puan    : 62/100
@@ -40,33 +65,35 @@ Entropi : 52.4 bit
   - Özel karakter ekle (!, @, # gibi).
 ```
 
-## GUI / Pencereli sürüm
+(Score 62/100, level "medium", entropy 52.4 bits, with suggestions to use 12 or more characters and add a special character.)
 
-A windowed version built with `tkinter` (ships with Python). Keep it in the same folder as `parola_araci.py`.
+### Windowed version (GUI)
 
 ```bash
 python parola_araci_gui.py
 ```
 
-- Live strength meter while you type, with show/hide toggle
-- Password generator with length slider, options and a copy button
+- **Parola Kontrol** tab: type a password and watch the strength meter update live.
+- **Parola Üret** tab: choose a length and options, generate a password and copy it to the clipboard.
 
-## Tests / Testler
+## Tests
 
 ```bash
 python -m unittest -v
 ```
 
-## What I learned / Neler öğrendim
+## What I learned
 
-- Password entropy and why length matters
-- Difference between `random` and secure randomness (`random.SystemRandom`)
+- Password entropy and why length matters more than clever substitutions
+- Why security-sensitive code uses secure randomness (`random.SystemRandom`) instead of the regular `random` functions
 - Building a CLI with `argparse`, a window UI with `tkinter`, and unit tests with `unittest`
+- Splitting a program into reusable functions so the CLI and the GUI share the same logic
 
-## Ideas for the future / Gelecek fikirler
+## Ideas for the future
 
-- Check against a large leaked-password list (e.g. offline wordlist)
+- Check passwords against a large leaked-password wordlist (offline)
 - Passphrase generator (random words)
+- Add a screenshot of the GUI to this README
 
 ## License
 
