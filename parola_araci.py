@@ -1,11 +1,11 @@
 """
-Parola Aracı (Password Toolkit)
+Password Toolkit
 
-Komut satırından çalışan, iki işi olan küçük bir güvenlik aracı:
-  1. kontrol : Bir parolanın gücünü analiz eder ve öneriler verir.
-  2. uret    : Kriptografik olarak güvenli rastgele parola üretir.
+A small command-line security tool that does two things:
+  1. check    : analyzes a password's strength and gives suggestions.
+  2. generate : creates cryptographically secure random passwords.
 
-Sadece Python standart kütüphanesini kullanır (kurulum gerekmez).
+Uses only the Python standard library (nothing to install).
 """
 
 import argparse
@@ -15,209 +15,218 @@ import random
 import string
 import sys
 
-# Çok yaygın kullanılan zayıf parolalardan küçük bir örnek liste.
-# Gerçek hayatta bu liste milyonlarca kayıt içerebilir (örn. rockyou.txt).
-YAYGIN_PAROLALAR = {
+# A small sample of very common weak passwords.
+# In real life this list could hold millions of entries (e.g. rockyou.txt).
+COMMON_PASSWORDS = {
     "123456", "12345678", "123456789", "password", "qwerty", "abc123",
     "111111", "123123", "admin", "letmein", "welcome", "iloveyou",
     "sifre", "sifre123", "parola", "parola123", "galatasaray", "fenerbahce",
     "besiktas", "trabzonspor", "qwerty123", "1q2w3e4r", "password1",
 }
 
-KUCUK = string.ascii_lowercase
-BUYUK = string.ascii_uppercase
-RAKAM = string.digits
-SEMBOL = "!@#$%^&*()-_=+[]{};:,.<>?"
+LOWER = string.ascii_lowercase
+UPPER = string.ascii_uppercase
+DIGITS = string.digits
+SYMBOLS = "!@#$%^&*()-_=+[]{};:,.<>?"
 
 
-def karakter_havuzu_boyutu(parola):
-    """Parolada kullanılan karakter türlerine göre havuz büyüklüğünü döndürür."""
-    havuz = 0
-    if any(c in KUCUK for c in parola):
-        havuz += len(KUCUK)
-    if any(c in BUYUK for c in parola):
-        havuz += len(BUYUK)
-    if any(c in RAKAM for c in parola):
-        havuz += len(RAKAM)
-    if any(not c.isalnum() for c in parola):
-        havuz += len(SEMBOL)
-    return havuz
+def pool_size(password):
+    """Returns the size of the character pool, based on the character types used."""
+    size = 0
+    if any(c in LOWER for c in password):
+        size += len(LOWER)
+    if any(c in UPPER for c in password):
+        size += len(UPPER)
+    if any(c in DIGITS for c in password):
+        size += len(DIGITS)
+    if any(not c.isalnum() for c in password):
+        size += len(SYMBOLS)
+    return size
 
 
-def entropi_hesapla(parola):
+def calculate_entropy(password):
     """
-    Parolanın tahmini entropisini (bit) hesaplar.
-    Formül: uzunluk * log2(karakter havuzu)
-    Entropi ne kadar yüksekse tahmin etmek o kadar zordur.
+    Estimates the password's entropy in bits.
+    Formula: length * log2(character pool size)
+    The higher the entropy, the harder the password is to guess.
     """
-    havuz = karakter_havuzu_boyutu(parola)
-    if havuz == 0:
+    size = pool_size(password)
+    if size == 0:
         return 0.0
-    return len(parola) * math.log2(havuz)
+    return len(password) * math.log2(size)
 
 
-def ardisik_var_mi(parola, uzunluk=3):
-    """'abc', '123', '321' gibi ardışık karakter dizilerini arar."""
-    sayac = 1
-    yon = 0
-    for onceki, simdiki in zip(parola, parola[1:]):
-        fark = ord(simdiki) - ord(onceki)
-        if fark in (1, -1) and (yon in (0, fark)):
-            sayac += 1
-            yon = fark
+def has_sequence(password, length=3):
+    """Looks for sequences of consecutive characters such as 'abc', '123', '321'."""
+    count = 1
+    direction = 0
+    for previous, current in zip(password, password[1:]):
+        diff = ord(current) - ord(previous)
+        if diff in (1, -1) and direction in (0, diff):
+            count += 1
+            direction = diff
         else:
-            sayac = 1
-            yon = 0
-        if sayac >= uzunluk:
+            count = 1
+            direction = 0
+        if count >= length:
             return True
     return False
 
 
-def tekrar_var_mi(parola, uzunluk=3):
-    """'aaa', '111' gibi aynı karakterin tekrarını arar."""
-    sayac = 1
-    for onceki, simdiki in zip(parola, parola[1:]):
-        sayac = sayac + 1 if onceki == simdiki else 1
-        if sayac >= uzunluk:
+def has_repeat(password, length=3):
+    """Looks for the same character repeated in a row, such as 'aaa' or '111'."""
+    count = 1
+    for previous, current in zip(password, password[1:]):
+        count = count + 1 if previous == current else 1
+        if count >= length:
             return True
     return False
 
 
-def analiz_et(parola):
+def analyze(password):
     """
-    Parolayı analiz eder ve bir sözlük döndürür:
-    puan (0-100), seviye, entropi ve öneriler listesi.
+    Analyzes a password and returns a dictionary with:
+    score (0-100), level, entropy and a list of suggestions.
     """
-    oneriler = []
-    entropi = entropi_hesapla(parola)
+    suggestions = []
+    entropy = calculate_entropy(password)
 
-    # Entropiyi 0-100 puana çevir (80 bit ve üstü "mükemmel" kabul edildi)
-    puan = min(entropi / 80 * 100, 100)
+    # Convert entropy to a 0-100 score (80 bits or more counts as "perfect")
+    score = min(entropy / 80 * 100, 100)
 
-    if len(parola) < 8:
-        oneriler.append("En az 8 karakter kullan (ideali 12 ve üstü).")
-        puan = min(puan, 20)
-    elif len(parola) < 12:
-        oneriler.append("12 karakter veya daha uzun bir parola çok daha güvenlidir.")
+    if len(password) < 8:
+        suggestions.append("Use at least 8 characters (12 or more is ideal).")
+        score = min(score, 20)
+    elif len(password) < 12:
+        suggestions.append("A password of 12 characters or more is much safer.")
 
-    if parola.lower() in YAYGIN_PAROLALAR:
-        oneriler.append("Bu parola çok yaygın! Saldırganlar ilk bunu dener.")
-        puan = min(puan, 5)
+    if password.lower() in COMMON_PASSWORDS:
+        suggestions.append("This password is very common! Attackers try it first.")
+        score = min(score, 5)
 
-    if ardisik_var_mi(parola):
-        oneriler.append("Ardışık karakterlerden (abc, 123) kaçın.")
-        puan -= 15
+    if has_sequence(password):
+        suggestions.append("Avoid sequences of characters (abc, 123).")
+        score -= 15
 
-    if tekrar_var_mi(parola):
-        oneriler.append("Aynı karakteri art arda tekrarlama (aaa, 111).")
-        puan -= 15
+    if has_repeat(password):
+        suggestions.append("Do not repeat the same character in a row (aaa, 111).")
+        score -= 15
 
-    if not any(c in KUCUK for c in parola):
-        oneriler.append("Küçük harf ekle.")
-    if not any(c in BUYUK for c in parola):
-        oneriler.append("Büyük harf ekle.")
-    if not any(c in RAKAM for c in parola):
-        oneriler.append("Rakam ekle.")
-    if not any(not c.isalnum() for c in parola):
-        oneriler.append("Özel karakter ekle (!, @, # gibi).")
+    if not any(c in LOWER for c in password):
+        suggestions.append("Add lowercase letters.")
+    if not any(c in UPPER for c in password):
+        suggestions.append("Add uppercase letters.")
+    if not any(c in DIGITS for c in password):
+        suggestions.append("Add digits.")
+    if not any(not c.isalnum() for c in password):
+        suggestions.append("Add special characters (like !, @, #).")
 
-    puan = max(0, min(100, round(puan)))
+    score = max(0, min(100, round(score)))
 
-    if puan < 30:
-        seviye = "Çok zayıf"
-    elif puan < 50:
-        seviye = "Zayıf"
-    elif puan < 70:
-        seviye = "Orta"
-    elif puan < 90:
-        seviye = "Güçlü"
+    if score < 30:
+        level = "Very weak"
+    elif score < 50:
+        level = "Weak"
+    elif score < 70:
+        level = "Medium"
+    elif score < 90:
+        level = "Strong"
     else:
-        seviye = "Çok güçlü"
+        level = "Very strong"
 
     return {
-        "puan": puan,
-        "seviye": seviye,
-        "entropi": round(entropi, 1),
-        "oneriler": oneriler,
+        "score": score,
+        "level": level,
+        "entropy": round(entropy, 1),
+        "suggestions": suggestions,
     }
 
 
-def parola_uret(uzunluk=16, buyuk=True, rakam=True, sembol=True):
+def generate_password(length=16, upper=True, digits=True, symbols=True):
     """
-    Güvenli rastgele parola üretir.
-    Normal 'random' yerine 'random.SystemRandom' kullanılır çünkü güvenlik amaçlı
-    (tahmin edilemez) rastgelelik sağlar (işletim sisteminin kaynağını kullanır).
+    Generates a secure random password.
+    random.SystemRandom is used instead of the normal 'random' functions
+    because it draws on the operating system's secure randomness source,
+    which makes the result unpredictable.
     """
-    gruplar = [KUCUK]
-    if buyuk:
-        gruplar.append(BUYUK)
-    if rakam:
-        gruplar.append(RAKAM)
-    if sembol:
-        gruplar.append(SEMBOL)
+    groups = [LOWER]
+    if upper:
+        groups.append(UPPER)
+    if digits:
+        groups.append(DIGITS)
+    if symbols:
+        groups.append(SYMBOLS)
 
-    if uzunluk < len(gruplar):
-        raise ValueError(f"Uzunluk en az {len(gruplar)} olmalı.")
+    if length < len(groups):
+        raise ValueError(f"Length must be at least {len(groups)}.")
 
-    sistem_rastgele = random.SystemRandom()  # işletim sisteminin güvenli kaynağı
-    havuz = "".join(gruplar)
+    secure_random = random.SystemRandom()
+    pool = "".join(groups)
 
-    # Her gruptan en az bir karakter garanti edilir
-    parola = [sistem_rastgele.choice(grup) for grup in gruplar]
-    parola += [sistem_rastgele.choice(havuz) for _ in range(uzunluk - len(parola))]
-    sistem_rastgele.shuffle(parola)
-    return "".join(parola)
+    # Guarantee at least one character from every selected group
+    password = [secure_random.choice(group) for group in groups]
+    password += [secure_random.choice(pool) for _ in range(length - len(password))]
+    secure_random.shuffle(password)
+    return "".join(password)
 
 
-def kontrol_komutu(args):
-    # getpass: parola yazılırken ekranda görünmez ve komut geçmişine kaydolmaz
-    parola = args.parola or getpass.getpass("Kontrol edilecek parola: ")
-    if not parola:
-        print("Boş parola girdin.")
+def check_command(args):
+    # getpass: the password is not shown while typing and is not saved in history
+    password = args.password or getpass.getpass("Password to check: ")
+    if not password:
+        print("You entered an empty password.")
         return 1
 
-    sonuc = analiz_et(parola)
-    print(f"\nPuan    : {sonuc['puan']}/100")
-    print(f"Seviye  : {sonuc['seviye']}")
-    print(f"Entropi : {sonuc['entropi']} bit")
-    if sonuc["oneriler"]:
-        print("\nÖneriler:")
-        for oneri in sonuc["oneriler"]:
-            print(f"  - {oneri}")
+    result = analyze(password)
+    print(f"\nScore   : {result['score']}/100")
+    print(f"Level   : {result['level']}")
+    print(f"Entropy : {result['entropy']} bits")
+    if result["suggestions"]:
+        print("\nSuggestions:")
+        for suggestion in result["suggestions"]:
+            print(f"  - {suggestion}")
     else:
-        print("\nHarika, önerilecek bir şey yok!")
+        print("\nGreat, nothing to suggest!")
     return 0
 
 
-def uret_komutu(args):
+def generate_command(args):
     try:
-        for _ in range(args.adet):
-            print(parola_uret(args.uzunluk, not args.buyuk_yok,
-                              not args.rakam_yok, not args.sembol_yok))
-    except ValueError as hata:
-        print(f"Hata: {hata}")
+        for _ in range(args.count):
+            print(generate_password(args.length, not args.no_upper,
+                                    not args.no_digits, not args.no_symbols))
+    except ValueError as error:
+        print(f"Error: {error}")
         return 1
     return 0
 
 
 def main():
-    ana = argparse.ArgumentParser(description="Parola analiz ve üretim aracı")
-    alt = ana.add_subparsers(dest="komut", required=True)
+    parser = argparse.ArgumentParser(
+        description="Password strength checker and generator")
+    subparsers = parser.add_subparsers(dest="command", required=True)
 
-    kontrol = alt.add_parser("kontrol", help="Parola gücünü analiz et")
-    kontrol.add_argument("--parola", help="(Önerilmez) Parolayı doğrudan yaz")
-    kontrol.set_defaults(islev=kontrol_komutu)
+    check = subparsers.add_parser("check", help="Analyze password strength")
+    check.add_argument("--password",
+                       help="(Not recommended) Type the password directly")
+    check.set_defaults(handler=check_command)
 
-    uret = alt.add_parser("uret", help="Rastgele parola üret")
-    uret.add_argument("--uzunluk", type=int, default=16, help="Varsayılan: 16")
-    uret.add_argument("--adet", type=int, default=1, help="Kaç parola üretilsin")
-    uret.add_argument("--buyuk-yok", action="store_true", help="Büyük harf kullanma")
-    uret.add_argument("--rakam-yok", action="store_true", help="Rakam kullanma")
-    uret.add_argument("--sembol-yok", action="store_true", help="Sembol kullanma")
-    uret.set_defaults(islev=uret_komutu)
+    generate = subparsers.add_parser("generate",
+                                     help="Generate random passwords")
+    generate.add_argument("--length", type=int, default=16,
+                          help="Password length (default: 16)")
+    generate.add_argument("--count", type=int, default=1,
+                          help="How many passwords to generate")
+    generate.add_argument("--no-upper", action="store_true",
+                          help="Do not use uppercase letters")
+    generate.add_argument("--no-digits", action="store_true",
+                          help="Do not use digits")
+    generate.add_argument("--no-symbols", action="store_true",
+                          help="Do not use symbols")
+    generate.set_defaults(handler=generate_command)
 
-    args = ana.parse_args()
-    sys.exit(args.islev(args))
+    args = parser.parse_args()
+    sys.exit(args.handler(args))
 
 
 if __name__ == "__main__":

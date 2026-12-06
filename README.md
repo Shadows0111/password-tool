@@ -1,12 +1,10 @@
-# Password Toolkit (Parola Aracı)
+# Password Toolkit
 
 A small Python tool that **analyzes password strength** and **generates secure random passwords**. It comes with a command-line interface (CLI) and a windowed interface (GUI). No external dependencies, only the Python standard library.
 
-> The program's on-screen messages are in Turkish.
-
 ## Features
 
-- Strength score (0-100) and level (from "Çok zayıf" / very weak to "Çok güçlü" / very strong)
+- Strength score (0-100) and level (Very weak, Weak, Medium, Strong, Very strong)
 - Entropy estimate in bits (`length * log2(character pool size)`)
 - Detects common passwords, sequences (`abc`, `123`) and repeated characters (`aaa`)
 - Gives concrete suggestions to improve a password
@@ -32,40 +30,36 @@ Requires Python 3.8+.
 
 ```bash
 # Analyze a password (input is hidden)
-python parola_araci.py kontrol
+python parola_araci.py check
 
 # Generate one 16-character password
-python parola_araci.py uret
+python parola_araci.py generate
 
 # Generate 5 passwords, 24 characters long, without symbols
-python parola_araci.py uret --uzunluk 24 --adet 5 --sembol-yok
+python parola_araci.py generate --length 24 --count 5 --no-symbols
 ```
 
-Command names: `kontrol` = check, `uret` = generate.
-
-Options for `uret`:
+Options for `generate`:
 
 | Option | Meaning |
 | --- | --- |
-| `--uzunluk N` | Password length (default 16) |
-| `--adet N` | How many passwords to generate |
-| `--buyuk-yok` | No uppercase letters |
-| `--rakam-yok` | No digits |
-| `--sembol-yok` | No symbols |
+| `--length N` | Password length (default 16) |
+| `--count N` | How many passwords to generate |
+| `--no-upper` | No uppercase letters |
+| `--no-digits` | No digits |
+| `--no-symbols` | No symbols |
 
-Example output of `kontrol`:
+Example output of `check`:
 
 ```
-Puan    : 62/100
-Seviye  : Orta
-Entropi : 52.4 bit
+Score   : 74/100
+Level   : Strong
+Entropy : 59.5 bits
 
-Öneriler:
-  - 12 karakter veya daha uzun bir parola çok daha güvenlidir.
-  - Özel karakter ekle (!, @, # gibi).
+Suggestions:
+  - A password of 12 characters or more is much safer.
+  - Add special characters (like !, @, #).
 ```
-
-(Score 62/100, level "medium", entropy 52.4 bits, with suggestions to use 12 or more characters and add a special character.)
 
 ### Windowed version (GUI)
 
@@ -73,8 +67,8 @@ Entropi : 52.4 bit
 python parola_araci_gui.py
 ```
 
-- **Parola Kontrol** tab: type a password and watch the strength meter update live.
-- **Parola Üret** tab: choose a length and options, generate a password and copy it to the clipboard.
+- **Check Password** tab: type a password and watch the strength meter update live.
+- **Generate Password** tab: choose a length and options, generate a password and copy it to the clipboard.
 
 ## Tests
 

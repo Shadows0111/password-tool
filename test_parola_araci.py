@@ -1,45 +1,46 @@
 import unittest
 
 from parola_araci import (
-    analiz_et,
-    ardisik_var_mi,
-    entropi_hesapla,
-    parola_uret,
-    tekrar_var_mi,
+    analyze,
+    calculate_entropy,
+    generate_password,
+    has_repeat,
+    has_sequence,
 )
 
 
-class ParolaAraciTestleri(unittest.TestCase):
-    def test_yaygin_parola_cok_zayif(self):
-        self.assertLess(analiz_et("123456")["puan"], 30)
+class PasswordToolkitTests(unittest.TestCase):
+    def test_common_password_is_very_weak(self):
+        self.assertLess(analyze("123456")["score"], 30)
 
-    def test_guclu_parola_yuksek_puan(self):
-        self.assertGreaterEqual(analiz_et("kT9#vLq2@xZp7!mW")["puan"], 70)
+    def test_strong_password_gets_high_score(self):
+        self.assertGreaterEqual(analyze("kT9#vLq2@xZp7!mW")["score"], 70)
 
-    def test_ardisik_ve_tekrar(self):
-        self.assertTrue(ardisik_var_mi("abc"))
-        self.assertTrue(ardisik_var_mi("xx321yy"))
-        self.assertFalse(ardisik_var_mi("a1c9"))
-        self.assertTrue(tekrar_var_mi("baaab"))
-        self.assertFalse(tekrar_var_mi("abab"))
+    def test_sequence_and_repeat_detection(self):
+        self.assertTrue(has_sequence("abc"))
+        self.assertTrue(has_sequence("xx321yy"))
+        self.assertFalse(has_sequence("a1c9"))
+        self.assertTrue(has_repeat("baaab"))
+        self.assertFalse(has_repeat("abab"))
 
-    def test_entropi_uzunlukla_artar(self):
-        self.assertGreater(entropi_hesapla("abcdefghij"), entropi_hesapla("abcde"))
+    def test_entropy_grows_with_length(self):
+        self.assertGreater(calculate_entropy("abcdefghij"),
+                           calculate_entropy("abcde"))
 
-    def test_uretilen_parola_uzunlugu(self):
-        self.assertEqual(len(parola_uret(20)), 20)
+    def test_generated_password_length(self):
+        self.assertEqual(len(generate_password(20)), 20)
 
-    def test_uretilen_parola_tum_turleri_icerir(self):
+    def test_generated_password_contains_all_types(self):
         for _ in range(50):
-            p = parola_uret(12)
-            self.assertTrue(any(c.islower() for c in p))
-            self.assertTrue(any(c.isupper() for c in p))
-            self.assertTrue(any(c.isdigit() for c in p))
-            self.assertTrue(any(not c.isalnum() for c in p))
+            password = generate_password(12)
+            self.assertTrue(any(c.islower() for c in password))
+            self.assertTrue(any(c.isupper() for c in password))
+            self.assertTrue(any(c.isdigit() for c in password))
+            self.assertTrue(any(not c.isalnum() for c in password))
 
-    def test_cok_kisa_uzunluk_hata_verir(self):
+    def test_too_short_length_raises_error(self):
         with self.assertRaises(ValueError):
-            parola_uret(2)
+            generate_password(2)
 
 
 if __name__ == "__main__":
